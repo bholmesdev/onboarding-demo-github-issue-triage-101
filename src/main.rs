@@ -17,7 +17,7 @@ use ratatui::{backend::CrosstermBackend, Terminal};
 use app::{App, InputMode};
 
 #[derive(Parser)]
-#[command(name = "issue-triage")]
+#[command(name = "issue-triage", bin_name = "cargo run --")]
 #[command(about = "A TUI for triaging GitHub issues", long_about = None)]
 struct Cli {
     /// Repository in owner/repo format (e.g., facebook/react)
