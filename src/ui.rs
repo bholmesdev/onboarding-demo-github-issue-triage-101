@@ -215,15 +215,27 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
 }
 
 fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
-    let help_text = match app.input_mode {
-        InputMode::Normal => {
-            " j/↓: down  k/↑: up  Enter: open in browser  /: filter  Esc: clear filter  r: refresh  q: quit "
+    // Show transient message if present, otherwise show help
+    let help_text = if let Some(msg) = &app.message {
+        msg.clone()
+    } else {
+        match app.input_mode {
+            InputMode::Normal => {
+                " j/↓: down  k/↑: up  Enter: open  p: copy prompt  /: filter  r: refresh  q: quit "
+                    .to_string()
+            }
+            InputMode::Filter => " Type to filter  Enter/Esc: done  Backspace: delete ".to_string(),
         }
-        InputMode::Filter => " Type to filter  Enter/Esc: done  Backspace: delete ",
+    };
+
+    let style = if app.message.is_some() {
+        Style::default().fg(Color::Green)
+    } else {
+        Style::default()
     };
 
     let help = Paragraph::new(help_text)
-        .style(Style::default())
+        .style(style)
         .block(Block::default().borders(Borders::ALL));
 
     frame.render_widget(help, area);

@@ -78,6 +78,9 @@ fn run_app<B: ratatui::backend::Backend>(
                 return Ok(());
             }
 
+            // Clear transient message on any keypress
+            app.clear_message();
+
             match app.input_mode {
                 InputMode::Normal => match key.code {
                     KeyCode::Char('q') => return Ok(()),
@@ -86,6 +89,7 @@ fn run_app<B: ratatui::backend::Backend>(
                     KeyCode::Enter => app.open_selected(),
                     KeyCode::Char('/') => app.start_filter(),
                     KeyCode::Char('r') => app.refresh(),
+                    KeyCode::Char('p') => app.generate_prompt(),
                     KeyCode::Esc => app.clear_filter(),
                     _ => {}
                 },

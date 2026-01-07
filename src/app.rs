@@ -14,6 +14,7 @@ pub struct App {
     pub input_mode: InputMode,
     pub loading: bool,
     pub error: Option<String>,
+    pub message: Option<String>,
     runtime: tokio::runtime::Runtime,
 }
 
@@ -28,6 +29,7 @@ impl App {
             input_mode: InputMode::Normal,
             loading: true,
             error: None,
+            message: None,
             runtime,
         }
     }
@@ -121,5 +123,21 @@ impl App {
     pub fn filter_pop(&mut self) {
         self.filter.pop();
         self.selected = 0;
+    }
+
+    /// Clear transient message
+    pub fn clear_message(&mut self) {
+        self.message = None;
+    }
+
+    /// Generate prompt and copy to clipboard
+    pub fn generate_prompt(&mut self) {
+        if let Some(issue) = self.selected_issue() {
+            let prompt = github::generate_prompt(&self.repo, issue);
+            match github::copy_to_clipboard(&prompt) {
+                Ok(()) => self.message = Some("Prompt copied to clipboard!".to_string()),
+                Err(e) => self.message = Some(format!("Failed to copy: {e}")),
+            }
+        }
     }
 }

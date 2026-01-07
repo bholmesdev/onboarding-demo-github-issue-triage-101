@@ -123,3 +123,51 @@ pub fn open_in_browser(repo: &str, issue_number: u64) -> Result<(), String> {
 
     Ok(())
 }
+
+/// Copy text to clipboard using pbcopy (macOS)
+pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
+    use std::io::Write;
+
+    let mut child = Command::new("pbcopy")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn pbcopy: {e}"))?;
+
+    if let Some(stdin) = child.stdin.as_mut() {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("Failed to write to pbcopy: {e}"))?;
+    }
+
+    child
+        .wait()
+        .map_err(|e| format!("Failed to wait for pbcopy: {e}"))?;
+
+    Ok(())
+}
+
+/// Generate agent prompt from issue
+pub fn generate_prompt(repo: &str, issue: &Issue) -> String {
+    let url = format!("https://github.com/{}/issues/{}", repo, issue.number);
+    let labels = if issue.labels.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nLabels: {}",
+            issue
+                .labels
+                .iter()
+                .map(|l| l.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    let body = issue.body.as_deref().unwrap_or("No description provided.");
+
+    format!(
+        "/plan Fix issue #{}: {}\n\nURL: {}{}\n\n## Description\n{}",
+        issue.number, issue.title, url, labels, body
+    )
+}
