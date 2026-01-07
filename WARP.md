@@ -25,18 +25,9 @@ Rust TUI app using ratatui + crossterm. Fetches GitHub issues via `gh` CLI.
 
 - `main.rs` - CLI parsing (clap), terminal setup, event loop
 - `app.rs` - App state: issues, selection, filter, input mode
-- `github.rs` - `gh issue list` wrapper, JSON parsing, `open` for browser
+- `cache.rs` - SQLite cache for issues (stored in `~/.cache/issue-triage/`)
+- `github.rs` - `gh issue list` wrapper, JSON parsing, `open` for browser, prompt generation
 - `ui.rs` - ratatui rendering: header, split-pane (list + preview), help bar
 
-### Data Flow
 
-1. `main` parses args, creates `App`, calls `app.refresh()`
-2. `refresh()` shells out to `gh issue list -R repo --json ...`
-3. Event loop: `terminal.draw(ui::draw)` + handle key events
-4. Filter is live-applied via `app.filtered_issues()` (title/label match)
 
-### Key Patterns
-
-- `InputMode` enum switches between Normal (navigation) and Filter (typing)
-- Preview pane shows selected issue's body + comments
-- Labels rendered with parsed hex colors from GitHub
