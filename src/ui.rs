@@ -223,7 +223,7 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     };
 
     let help = Paragraph::new(help_text)
-        .style(Style::default().fg(Color::DarkGray))
+        .style(Style::default())
         .block(Block::default().borders(Borders::ALL));
 
     frame.render_widget(help, area);
