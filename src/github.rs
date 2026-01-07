@@ -1,5 +1,6 @@
 use std::process::{Command, Stdio};
 
+use chrono::{DateTime, Utc};
 use octocrab::Octocrab;
 
 #[derive(Debug, Clone)]
@@ -9,6 +10,7 @@ pub struct Issue {
     pub body: Option<String>,
     pub author: Author,
     pub created_at: String,
+    pub updated_at: String,
     pub labels: Vec<Label>,
     pub comments: Vec<Comment>,
 }
@@ -41,7 +43,12 @@ fn build_client() -> Result<Octocrab, String> {
 }
 
 /// Fetch issues from a GitHub repository using the GitHub REST API
-pub async fn fetch_issues(repo: &str, limit: u32) -> Result<Vec<Issue>, String> {
+/// If `since` is provided, only fetch issues updated after that timestamp.
+pub async fn fetch_issues(
+    repo: &str,
+    limit: u32,
+    since: Option<&str>,
+) -> Result<Vec<Issue>, String> {
     let (owner, repo_name) = repo
         .split_once('/')
         .ok_or_else(|| "Invalid repo format, expected owner/repo".to_string())?;
@@ -50,10 +57,19 @@ pub async fn fetch_issues(repo: &str, limit: u32) -> Result<Vec<Issue>, String> 
     let issue_handler = client.issues(owner, repo_name);
 
     // Fetch issues
-    let page = issue_handler
+    let mut builder = issue_handler
         .list()
         .state(octocrab::params::State::Open)
-        .per_page(limit.min(100) as u8)
+        .per_page(limit.min(100) as u8);
+
+    // Add since filter if provided
+    if let Some(since_str) = since {
+        if let Ok(dt) = DateTime::parse_from_rfc3339(since_str) {
+            builder = builder.since(dt.with_timezone(&Utc));
+        }
+    }
+
+    let page = builder
         .send()
         .await
         .map_err(|e| format!("Failed to fetch issues: {e}"))?;
@@ -76,6 +92,7 @@ pub async fn fetch_issues(repo: &str, limit: u32) -> Result<Vec<Issue>, String> 
                 login: gh_issue.user.login,
             },
             created_at: gh_issue.created_at.to_rfc3339(),
+            updated_at: gh_issue.updated_at.to_rfc3339(),
             labels: gh_issue
                 .labels
                 .into_iter()

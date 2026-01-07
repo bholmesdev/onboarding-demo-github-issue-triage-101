@@ -1,3 +1,4 @@
+use crate::cache::Cache;
 use crate::github::{self, Issue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,33 +17,75 @@ pub struct App {
     pub error: Option<String>,
     pub message: Option<String>,
     runtime: tokio::runtime::Runtime,
+    cache: Option<Cache>,
 }
 
 impl App {
     pub fn new(repo: String) -> Self {
         let runtime = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
+
+        // Init cache and load cached issues
+        let (cache, issues) = match Cache::open(&repo) {
+            Ok(c) => {
+                let cached = c.get_all_issues(&repo).unwrap_or_default();
+                (Some(c), cached)
+            }
+            Err(_) => (None, Vec::new()),
+        };
+
+        let loading = issues.is_empty(); // Only show loading if no cached data
+
         Self {
             repo,
-            issues: Vec::new(),
+            issues,
             selected: 0,
             filter: String::new(),
             input_mode: InputMode::Normal,
-            loading: true,
+            loading,
             error: None,
             message: None,
             runtime,
+            cache,
         }
     }
 
-    /// Fetch issues from GitHub
+    /// Fetch issues from GitHub and update cache (incremental if cache exists)
     pub fn refresh(&mut self) {
         self.loading = true;
         self.error = None;
 
         let repo = self.repo.clone();
-        match self.runtime.block_on(github::fetch_issues(&repo, 100)) {
-            Ok(issues) => {
-                self.issues = issues;
+
+        // Get latest updated_at from cache for incremental fetch
+        let since = self
+            .cache
+            .as_ref()
+            .and_then(|c| c.get_latest_updated_at(&repo).ok().flatten());
+
+        match self
+            .runtime
+            .block_on(github::fetch_issues(&repo, 100, since.as_deref()))
+        {
+            Ok(fetched) => {
+                if let Some(ref cache) = self.cache {
+                    // Upsert fetched issues into cache
+                    let _ = cache.upsert_issues(&repo, &fetched);
+
+                    // Reload all issues from cache (includes both old and new)
+                    if let Ok(all_issues) = cache.get_all_issues(&repo) {
+                        // Remove closed issues: if we did a full fetch (no since),
+                        // the fetched list represents all open issues
+                        if since.is_none() {
+                            let open_numbers: Vec<u64> = fetched.iter().map(|i| i.number).collect();
+                            let _ = cache.remove_closed_issues(&repo, &open_numbers);
+                        }
+                        self.issues = all_issues;
+                    } else {
+                        self.issues = fetched;
+                    }
+                } else {
+                    self.issues = fetched;
+                }
                 self.selected = 0;
             }
             Err(e) => {
