@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use rusqlite::{params, Connection};
 
-use crate::github::{Author, Comment, Issue, Label};
+use crate::github::{Author, Issue, Label};
 
 pub struct Cache {
     conn: Connection,
