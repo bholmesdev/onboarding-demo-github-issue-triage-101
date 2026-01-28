@@ -104,10 +104,10 @@ fn issue_to_list_item<'a>(issue: &Issue, selected: bool) -> ListItem<'a> {
         .iter()
         .take(3)
         .map(|l| {
-            let color = parse_hex_color(&l.color).unwrap_or(Color::Gray);
+            let bg = parse_hex_color(&l.color).unwrap_or(Color::Gray);
             Span::styled(
                 format!(" {} ", l.name),
-                Style::default().bg(color).fg(Color::Black),
+                Style::default().bg(bg).fg(Color::Reset),
             )
         })
         .collect();
@@ -115,7 +115,7 @@ fn issue_to_list_item<'a>(issue: &Issue, selected: bool) -> ListItem<'a> {
     let label_line = if label_spans.is_empty() {
         Line::from(Span::styled(
             "  no labels",
-            Style::default().fg(Color::DarkGray),
+            Style::default().add_modifier(Modifier::DIM),
         ))
     } else {
         Line::from(label_spans)
@@ -142,6 +142,7 @@ fn draw_preview(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn format_issue_preview(issue: &Issue) -> Text<'static> {
+    let dim = Style::default().add_modifier(Modifier::DIM);
     let mut lines = vec![
         Line::from(vec![
             Span::styled(
@@ -152,9 +153,9 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
         ]),
         Line::from(""),
         Line::from(vec![
-            Span::styled("Author: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("Author: ", dim),
             Span::raw(issue.author.login.clone()),
-            Span::styled("  Created: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("  Created: ", dim),
             Span::raw(format_date(&issue.created_at)),
         ]),
     ];
@@ -168,16 +169,13 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
             .collect::<Vec<_>>()
             .join(", ");
         lines.push(Line::from(vec![
-            Span::styled("Labels: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("Labels: ", dim),
             Span::raw(label_text),
         ]));
     }
 
     lines.push(Line::from(""));
-    lines.push(Line::styled(
-        "─".repeat(40),
-        Style::default().fg(Color::DarkGray),
-    ));
+    lines.push(Line::styled("─".repeat(40), dim));
     lines.push(Line::from(""));
 
     // Body
@@ -186,25 +184,16 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
             lines.push(Line::from(line.to_string()));
         }
         if body.lines().count() > 20 {
-            lines.push(Line::styled(
-                "... (truncated)",
-                Style::default().fg(Color::DarkGray),
-            ));
+            lines.push(Line::styled("... (truncated)", dim));
         }
     } else {
-        lines.push(Line::styled(
-            "No description",
-            Style::default().fg(Color::DarkGray),
-        ));
+        lines.push(Line::styled("No description", dim));
     }
 
     // Comments summary
     if issue.comment_count > 0 {
         lines.push(Line::from(""));
-        lines.push(Line::styled(
-            "─".repeat(40),
-            Style::default().fg(Color::DarkGray),
-        ));
+        lines.push(Line::styled("─".repeat(40), dim));
         lines.push(Line::styled(
             format!(" {} comments", issue.comment_count),
             Style::default().fg(Color::Cyan),
@@ -223,7 +212,7 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     };
 
     let help = Paragraph::new(help_text)
-        .style(Style::default().fg(Color::DarkGray))
+        .style(Style::default().add_modifier(Modifier::DIM))
         .block(Block::default().borders(Borders::ALL));
 
     frame.render_widget(help, area);

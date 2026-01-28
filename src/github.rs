@@ -24,7 +24,6 @@ pub struct Label {
     pub color: String,
 }
 
-
 /// Build octocrab client, using GITHUB_TOKEN if available
 fn build_client() -> Result<Octocrab, String> {
     let builder = Octocrab::builder();
