@@ -133,4 +133,33 @@ impl App {
         self.selected = 0;
         self.list_state.select(Some(0));
     }
+
+    /// Copy selected issue as agent prompt to clipboard
+    pub fn copy_as_prompt(&self) {
+        let Some(issue) = self.selected_issue() else {
+            return;
+        };
+
+        let labels = if issue.labels.is_empty() {
+            "None".to_string()
+        } else {
+            issue
+                .labels
+                .iter()
+                .map(|l| l.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+
+        let body = issue.body.as_deref().unwrap_or("No description");
+
+        let prompt = format!(
+            "/plan Fix this issue:\n\n## Issue #{}: {}\n\n**Labels:** {}\n\n{}",
+            issue.number, issue.title, labels, body
+        );
+
+        if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = clipboard.set_text(prompt);
+        }
+    }
 }
