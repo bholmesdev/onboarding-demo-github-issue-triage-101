@@ -68,6 +68,14 @@ fn run_app<B: ratatui::backend::Backend>(
     loop {
         terminal.draw(|f| ui::draw(f, app))?;
 
+        // Poll with timeout to allow status auto-clear
+        if !event::poll(std::time::Duration::from_millis(100))? {
+            app.clear_expired_status();
+            continue;
+        }
+
+        app.clear_expired_status();
+
         if let Event::Key(key) = event::read()? {
             if key.kind != KeyEventKind::Press {
                 continue;

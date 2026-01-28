@@ -1,6 +1,10 @@
+use std::time::{Duration, Instant};
+
 use ratatui::widgets::ListState;
 
 use crate::github::{self, Issue};
+
+const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputMode {
@@ -17,6 +21,8 @@ pub struct App {
     pub input_mode: InputMode,
     pub loading: bool,
     pub error: Option<String>,
+    pub status: Option<String>,
+    status_time: Option<Instant>,
     runtime: tokio::runtime::Runtime,
 }
 
@@ -34,6 +40,8 @@ impl App {
             input_mode: InputMode::Normal,
             loading: true,
             error: None,
+            status: None,
+            status_time: None,
             runtime,
         }
     }
@@ -135,8 +143,11 @@ impl App {
     }
 
     /// Copy selected issue as agent prompt to clipboard
-    pub fn copy_as_prompt(&self) {
+    pub fn copy_as_prompt(&mut self) {
+        self.status = None;
+
         let Some(issue) = self.selected_issue() else {
+            self.status = Some("No issue selected".to_string());
             return;
         };
 
@@ -152,14 +163,32 @@ impl App {
         };
 
         let body = issue.body.as_deref().unwrap_or("No description");
+        let number = issue.number;
+        let title = issue.title.clone();
 
         let prompt = format!(
             "/plan Fix this issue:\n\n## Issue #{}: {}\n\n**Labels:** {}\n\n{}",
-            issue.number, issue.title, labels, body
+            number, title, labels, body
         );
 
-        if let Ok(mut clipboard) = arboard::Clipboard::new() {
-            let _ = clipboard.set_text(prompt);
+        match arboard::Clipboard::new().and_then(|mut c| c.set_text(prompt)) {
+            Ok(_) => self.set_status("Copied to clipboard!".to_string()),
+            Err(e) => self.set_status(format!("Failed to copy: {e}")),
+        }
+    }
+
+    fn set_status(&mut self, msg: String) {
+        self.status = Some(msg);
+        self.status_time = Some(Instant::now());
+    }
+
+    /// Clear status if it has expired
+    pub fn clear_expired_status(&mut self) {
+        if let Some(time) = self.status_time {
+            if time.elapsed() >= STATUS_TIMEOUT {
+                self.status = None;
+                self.status_time = None;
+            }
         }
     }
 }

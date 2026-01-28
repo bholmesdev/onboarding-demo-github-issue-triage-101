@@ -30,6 +30,8 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
         format!(" {} - Loading...", app.repo)
     } else if let Some(err) = &app.error {
         format!(" {} - Error: {}", app.repo, err)
+    } else if let Some(status) = &app.status {
+        format!(" {} - {}", app.repo, status)
     } else {
         format!(" {} ({} issues)", app.repo, filtered.len())
     };
