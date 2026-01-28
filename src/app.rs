@@ -1,3 +1,5 @@
+use ratatui::widgets::ListState;
+
 use crate::github::{self, Issue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,6 +12,7 @@ pub struct App {
     pub repo: String,
     pub issues: Vec<Issue>,
     pub selected: usize,
+    pub list_state: ListState,
     pub filter: String,
     pub input_mode: InputMode,
     pub loading: bool,
@@ -20,10 +23,13 @@ pub struct App {
 impl App {
     pub fn new(repo: String) -> Self {
         let runtime = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
+        let mut list_state = ListState::default();
+        list_state.select(Some(0));
         Self {
             repo,
             issues: Vec::new(),
             selected: 0,
+            list_state,
             filter: String::new(),
             input_mode: InputMode::Normal,
             loading: true,
@@ -75,12 +81,14 @@ impl App {
         let filtered_len = self.filtered_issues().len();
         if filtered_len > 0 {
             self.selected = (self.selected + 1).min(filtered_len - 1);
+            self.list_state.select(Some(self.selected));
         }
     }
 
     /// Move selection up
     pub fn previous(&mut self) {
         self.selected = self.selected.saturating_sub(1);
+        self.list_state.select(Some(self.selected));
     }
 
     /// Get currently selected issue
@@ -109,17 +117,20 @@ impl App {
     pub fn clear_filter(&mut self) {
         self.filter.clear();
         self.selected = 0;
+        self.list_state.select(Some(0));
     }
 
     /// Add character to filter
     pub fn filter_push(&mut self, c: char) {
         self.filter.push(c);
         self.selected = 0;
+        self.list_state.select(Some(0));
     }
 
     /// Remove last character from filter
     pub fn filter_pop(&mut self) {
         self.filter.pop();
         self.selected = 0;
+        self.list_state.select(Some(0));
     }
 }

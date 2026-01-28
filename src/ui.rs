@@ -9,7 +9,7 @@ use ratatui::{
 use crate::app::{App, InputMode};
 use crate::github::Issue;
 
-pub fn draw(frame: &mut Frame, app: &App) {
+pub fn draw(frame: &mut Frame, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -45,7 +45,7 @@ fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(header, area);
 }
 
-fn draw_main(frame: &mut Frame, app: &App, area: Rect) {
+fn draw_main(frame: &mut Frame, app: &mut App, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(40), Constraint::Percentage(60)])
@@ -55,7 +55,7 @@ fn draw_main(frame: &mut Frame, app: &App, area: Rect) {
     draw_preview(frame, app, chunks[1]);
 }
 
-fn draw_issue_list(frame: &mut Frame, app: &App, area: Rect) {
+fn draw_issue_list(frame: &mut Frame, app: &mut App, area: Rect) {
     let filtered = app.filtered_issues();
 
     let items: Vec<ListItem> = filtered
@@ -73,14 +73,16 @@ fn draw_issue_list(frame: &mut Frame, app: &App, area: Rect) {
         format!(" Issues (filter: {}) ", app.filter)
     };
 
-    let list = List::new(items).block(
-        Block::default()
-            .title(title)
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::White)),
-    );
+    let list = List::new(items)
+        .block(
+            Block::default()
+                .title(title)
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(Color::White)),
+        )
+        .highlight_symbol(">");
 
-    frame.render_widget(list, area);
+    frame.render_stateful_widget(list, area, &mut app.list_state);
 }
 
 fn issue_to_list_item<'a>(issue: &Issue, selected: bool) -> ListItem<'a> {
