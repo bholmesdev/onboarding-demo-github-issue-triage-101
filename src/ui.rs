@@ -86,7 +86,11 @@ fn draw_issue_list(frame: &mut Frame, app: &App, area: Rect) {
 fn issue_to_list_item<'a>(issue: &Issue, selected: bool) -> ListItem<'a> {
     let mut style = Style::default();
     if selected {
-        style = style.bg(Color::DarkGray).add_modifier(Modifier::BOLD);
+        // Inverse video swaps foreground/background using the terminal theme,
+        // avoiding a hard-coded gray selection color.
+        style = style
+            .add_modifier(Modifier::REVERSED)
+            .add_modifier(Modifier::BOLD);
     }
 
     // First line: issue number and title
@@ -104,19 +108,15 @@ fn issue_to_list_item<'a>(issue: &Issue, selected: bool) -> ListItem<'a> {
         .iter()
         .take(3)
         .map(|l| {
-            let color = parse_hex_color(&l.color).unwrap_or(Color::Gray);
-            Span::styled(
-                format!(" {} ", l.name),
-                Style::default().bg(color).fg(Color::Black),
-            )
+            let style = parse_hex_color(&l.color)
+                .map(|color| Style::default().bg(color).fg(Color::Black))
+                .unwrap_or_else(dimmed_style);
+            Span::styled(format!(" {} ", l.name), style)
         })
         .collect();
 
     let label_line = if label_spans.is_empty() {
-        Line::from(Span::styled(
-            "  no labels",
-            Style::default().fg(Color::DarkGray),
-        ))
+        Line::from(Span::styled("  no labels", dimmed_style()))
     } else {
         Line::from(label_spans)
     };
@@ -152,9 +152,9 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
         ]),
         Line::from(""),
         Line::from(vec![
-            Span::styled("Author: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("Author: ", dimmed_style()),
             Span::raw(issue.author.login.clone()),
-            Span::styled("  Created: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("  Created: ", dimmed_style()),
             Span::raw(format_date(&issue.created_at)),
         ]),
     ];
@@ -168,16 +168,13 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
             .collect::<Vec<_>>()
             .join(", ");
         lines.push(Line::from(vec![
-            Span::styled("Labels: ", Style::default().fg(Color::DarkGray)),
+            Span::styled("Labels: ", dimmed_style()),
             Span::raw(label_text),
         ]));
     }
 
     lines.push(Line::from(""));
-    lines.push(Line::styled(
-        "─".repeat(40),
-        Style::default().fg(Color::DarkGray),
-    ));
+    lines.push(Line::styled("─".repeat(40), dimmed_style()));
     lines.push(Line::from(""));
 
     // Body
@@ -186,25 +183,16 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
             lines.push(Line::from(line.to_string()));
         }
         if body.lines().count() > 20 {
-            lines.push(Line::styled(
-                "... (truncated)",
-                Style::default().fg(Color::DarkGray),
-            ));
+            lines.push(Line::styled("... (truncated)", dimmed_style()));
         }
     } else {
-        lines.push(Line::styled(
-            "No description",
-            Style::default().fg(Color::DarkGray),
-        ));
+        lines.push(Line::styled("No description", dimmed_style()));
     }
 
     // Comments summary
     if !issue.comments.is_empty() {
         lines.push(Line::from(""));
-        lines.push(Line::styled(
-            "─".repeat(40),
-            Style::default().fg(Color::DarkGray),
-        ));
+        lines.push(Line::styled("─".repeat(40), dimmed_style()));
         lines.push(Line::styled(
             format!(" {} comments", issue.comments.len()),
             Style::default().fg(Color::Cyan),
@@ -223,13 +211,17 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     };
 
     let help = Paragraph::new(help_text)
-        .style(Style::default().fg(Color::DarkGray))
+        .style(dimmed_style())
         .block(Block::default().borders(Borders::ALL));
 
     frame.render_widget(help, area);
 }
 
 // Helper functions
+
+fn dimmed_style() -> Style {
+    Style::default().add_modifier(Modifier::DIM)
+}
 
 fn truncate(s: &str, max_len: usize) -> String {
     if s.len() <= max_len {
