@@ -1,4 +1,7 @@
-use crate::github::{self, Issue};
+use crate::{
+    cache::{self, IssueCache},
+    github::{self, Issue},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputMode {
@@ -8,27 +11,54 @@ pub enum InputMode {
 
 pub struct App {
     pub repo: String,
+    pub limit: u32,
     pub issues: Vec<Issue>,
     pub selected: usize,
     pub filter: String,
     pub input_mode: InputMode,
     pub loading: bool,
     pub error: Option<String>,
+    pub cache_message: Option<String>,
     runtime: tokio::runtime::Runtime,
 }
 
 impl App {
-    pub fn new(repo: String) -> Self {
+    pub fn new(repo: String, limit: u32) -> Self {
         let runtime = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
-        Self {
+        let mut app = Self {
             repo,
+            limit,
             issues: Vec::new(),
             selected: 0,
             filter: String::new(),
             input_mode: InputMode::Normal,
-            loading: true,
+            loading: false,
             error: None,
+            cache_message: None,
             runtime,
+        };
+        app.load_cache();
+        app
+    }
+
+    /// Load cached issues for the current repository, if present.
+    pub fn load_cache(&mut self) {
+        match cache::read(&self.repo) {
+            Ok(Some(cached)) => {
+                let count = cached.issues.len();
+                self.issues = cached.issues;
+                self.selected = 0;
+                self.cache_message = Some(format!(
+                    "Loaded {count} cached issues (fetched at {})",
+                    cached.fetched_at
+                ));
+            }
+            Ok(None) => {
+                self.cache_message = Some("No cache found; press r to fetch issues".to_string());
+            }
+            Err(e) => {
+                self.cache_message = Some(format!("Cache unavailable: {e}"));
+            }
         }
     }
 
@@ -38,13 +68,31 @@ impl App {
         self.error = None;
 
         let repo = self.repo.clone();
-        match self.runtime.block_on(github::fetch_issues(&repo, 100)) {
+        match self.runtime.block_on(github::fetch_issues(&repo, self.limit)) {
             Ok(issues) => {
+                let cache = IssueCache::new(repo, self.limit, issues.clone());
+                match cache::write(&cache.repo, &cache) {
+                    Ok(path) => {
+                        self.cache_message =
+                            Some(format!("Refreshed from GitHub; cached at {}", path.display()));
+                    }
+                    Err(e) => {
+                        self.cache_message =
+                            Some(format!("Refreshed from GitHub; cache write failed: {e}"));
+                    }
+                }
                 self.issues = issues;
                 self.selected = 0;
             }
             Err(e) => {
                 self.error = Some(e);
+                if self.issues.is_empty() {
+                    self.cache_message =
+                        Some("Refresh failed and no cached issues are loaded".to_string());
+                } else {
+                    self.cache_message =
+                        Some("Refresh failed; showing cached issues".to_string());
+                }
             }
         }
 

@@ -1,4 +1,5 @@
 mod app;
+mod cache;
 mod github;
 mod ui;
 
@@ -38,9 +39,8 @@ fn main() -> io::Result<()> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    // Create app and fetch issues
-    let mut app = App::new(cli.repo);
-    app.refresh();
+    // Create app and load cached issues, if available.
+    let mut app = App::new(cli.repo, cli.limit);
 
     // Run the app
     let result = run_app(&mut terminal, &mut app);

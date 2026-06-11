@@ -1,8 +1,9 @@
 use std::process::{Command, Stdio};
 
 use octocrab::Octocrab;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Issue {
     pub number: u64,
     pub title: String,
@@ -13,19 +14,19 @@ pub struct Issue {
     pub comments: Vec<Comment>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Author {
     pub login: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Label {
     pub name: String,
     pub color: String,
 }
 
-#[derive(Debug, Clone)]
-pub struct Comment { }
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Comment {}
 
 /// Build octocrab client, using GITHUB_TOKEN if available
 fn build_client() -> Result<Octocrab, String> {

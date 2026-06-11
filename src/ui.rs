@@ -27,9 +27,11 @@ pub fn draw(frame: &mut Frame, app: &App) {
 fn draw_header(frame: &mut Frame, app: &App, area: Rect) {
     let filtered = app.filtered_issues();
     let title = if app.loading {
-        format!(" {} - Loading...", app.repo)
+        format!(" {} - Refreshing from GitHub...", app.repo)
     } else if let Some(err) = &app.error {
-        format!(" {} - Error: {}", app.repo, err)
+        format!(" {} - Error: {} ({} issues shown)", app.repo, err, filtered.len())
+    } else if let Some(cache_message) = &app.cache_message {
+        format!(" {} ({} issues) - {}", app.repo, filtered.len(), cache_message)
     } else {
         format!(" {} ({} issues)", app.repo, filtered.len())
     };
@@ -217,7 +219,7 @@ fn format_issue_preview(issue: &Issue) -> Text<'static> {
 fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     let help_text = match app.input_mode {
         InputMode::Normal => {
-            " j/↓: down  k/↑: up  Enter: open in browser  /: filter  Esc: clear filter  r: refresh  q: quit "
+            " j/↓: down  k/↑: up  Enter: open  /: filter  Esc: clear  r: refresh/cache  q: quit "
         }
         InputMode::Filter => " Type to filter  Enter/Esc: done  Backspace: delete ",
     };
